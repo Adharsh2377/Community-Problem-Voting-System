@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}Report an Issue{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width: 800px; margin: 0 auto; padding-top: 2rem;">
+    <div class="auth-card" style="max-width: 100%;">
+        <div class="auth-header">
+            <h2>Report a Community Issue</h2>
+            <p>Help us improve our community by reporting local problems.</p>
+        </div>
+        
+        <form action="{{ url_for('create_issue') }}" method="POST" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="title">Issue Title</label>
+                <input type="text" id="title" name="title" required placeholder="Brief description of the issue (e.g., Pothole on Main St)">
+            </div>
+            
+            <div class="form-group">
+                <label for="category">Category</label>
+                <select id="category" name="category" required>
+                    <option value="" disabled selected>Select a category</option>
+                    <option value="Road">Road & Infrastructure</option>
+                    <option value="Garbage">Garbage & Sanitation</option>
+                    <option value="Water">Water & Plumbing</option>
+                    <option value="Electricity">Electricity & Lighting</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="description">Detailed Description</label>
+                <textarea id="description" name="description" rows="5" required placeholder="Provide more details about the problem..."></textarea>
+            </div>
+
+            <!-- Image Upload -->
+            <div class="form-group">
+                <label for="image">Upload an Image (Optional)</label>
+                <input type="file" id="image" name="image" accept="image/*" style="padding: 0.5rem; border: 1px dashed var(--border-color); cursor: pointer;">
+                <div id="image-preview" style="margin-top: 10px; display: none;">
+                    <img id="preview-img" src="" alt="Image Preview" style="max-width: 100%; height: auto; border-radius: var(--radius);">
+                </div>
+            </div>
+
+            <!-- Location Picker -->
+            <div class="form-group">
+                <label>Pinpoint the Location</label>
+                <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 0.5rem;">Click on the map to drop a pin where the issue is located.</p>
+                <div id="location-picker-map" style="height: 300px; border-radius: var(--radius); z-index: 1;"></div>
+                
+                <input type="hidden" id="latitude" name="latitude" required>
+                <input type="hidden" id="longitude" name="longitude" required>
+                <small id="location-error" class="text-danger" style="display: none;">Please select a location on the map.</small>
+            </div>
+            
+            <div style="margin-top: 2rem;">
+                <button type="submit" class="btn btn-primary" style="padding: 0.75rem 2rem; font-size: 1.1rem;">Submit Issue</button>
+                <a href="{{ url_for('index') }}" class="btn btn-outline" style="margin-left: 1rem;">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Image Preview logic
+        const imgInput = document.getElementById('image');
+        const imgPreview = document.getElementById('image-preview');
+        const previewImg = document.getElementById('preview-img');
+
+        imgInput.addEventListener('change', function() {
+            const file = this.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewImg.src = e.target.result;
+                    imgPreview.style.display = 'block';
+                }
+                reader.readAsDataURL(file);
+            } else {
+                imgPreview.style.display = 'none';
+            }
+        });
+
+        // Map logic
+        var map = L.map('location-picker-map').setView([13.0827, 80.2707], 12); // Default Chennai
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        var marker;
+        var latInput = document.getElementById('latitude');
+        var lngInput = document.getElementById('longitude');
+        var locError = document.getElementById('location-error');
+
+        // Try getting user's actual location
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(function(position) {
+                var lat = position.coords.latitude;
+                var lng = position.coords.longitude;
+                map.setView([lat, lng], 14);
+                
+                // Set default marker at user location
+                if (marker) map.removeLayer(marker);
+                marker = L.marker([lat, lng]).addTo(map);
+                latInput.value = lat;
+                lngInput.value = lng;
+            });
+        }
+
+        map.on('click', function(e) {
+            locError.style.display = 'none';
+            var lat = e.latlng.lat;
+            var lng = e.latlng.lng;
+
+            if (marker) {
+                map.removeLayer(marker);
+            }
+            marker = L.marker([lat, lng]).addTo(map);
+            
+            latInput.value = lat;
+            lngInput.value = lng;
+        });
+
+        // Form validation for location
+        document.querySelector('form').addEventListener('submit', function(e) {
+            if (!latInput.value || !lngInput.value) {
+                e.preventDefault();
+                locError.style.display = 'block';
+                // scroll to map
+                document.getElementById('location-picker-map').scrollIntoView({behavior: 'smooth', block: 'center'});
+            }
+        });
+    });
+</script>
+{% endblock %}

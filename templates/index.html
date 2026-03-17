@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard View{% endblock %}
+
+{% block extra_css %}
+<!-- Leaflet CSS for Maps -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="hero-section">
+    <div class="hero-bg-shape"></div>
+    <div class="hero-content">
+        <h1 class="hero-title">Welcome to CivicVoice</h1>
+        <p class="hero-subtitle">Empower your community. Report local issues, track progress, and collaborate with neighbors to build a better city.</p>
+        <div style="display: flex; gap: 1rem; align-items: center; margin-top: 2rem;">
+            <a href="{{ url_for('create_issue') }}" class="btn btn-primary" style="padding: 1rem 2rem; font-size: 1.1rem; box-shadow: var(--shadow-md); border-radius: 999px;">
+                <i class="fa-solid fa-bullhorn"></i> Report an Issue
+            </a>
+            <a href="#issues-map" class="btn btn-outline" style="padding: 1rem 2rem; font-size: 1.1rem; border-radius: 999px; color: var(--text-main); border-color: var(--border-color);">
+                View Map
+            </a>
+        </div>
+    </div>
+    <div class="hero-image">
+        <img src="https://images.unsplash.com/photo-1573164713988-8665fc963095?auto=format&fit=crop&q=80&w=800" alt="Community Collaboration" class="hero-img-element">
+    </div>
+</div>
+
+<!-- Stats Section -->
+<div class="stats-section">
+    <div class="stat-card">
+        <div class="stat-icon" style="background: rgba(79, 70, 229, 0.1); color: var(--primary-color);">
+            <i class="fa-solid fa-bullhorn"></i>
+        </div>
+        <div class="stat-info">
+            <h3 class="counter" data-target="{% if issues %}{{ issues|length + 150 }}{% else %}150{% endif %}">0</h3>
+            <p>Issues Reported</p>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background: rgba(6, 182, 212, 0.1); color: var(--secondary-color);">
+            <i class="fa-solid fa-users"></i>
+        </div>
+        <div class="stat-info">
+            <h3 class="counter" data-target="854">0</h3>
+            <p>Active Users</p>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="background: rgba(16, 185, 129, 0.1); color: var(--success-color);">
+            <i class="fa-solid fa-check-circle"></i>
+        </div>
+        <div class="stat-info">
+            <h3 class="counter" data-target="320">0</h3>
+            <p>Issues Resolved</p>
+        </div>
+    </div>
+</div>
+
+<!-- Map View -->
+<div class="map-container" id="issues-map"></div>
+
+<div class="dashboard-grid">
+    <!-- Issues Feed -->
+    <div class="issues-feed">
+        <div class="issues-header">
+            <h3>Recent & Urgent Issues</h3>
+            <div class="filter-controls">
+                <!-- Keep simple for now -->
+                <span class="text-muted">Sorted by Priority Score</span>
+            </div>
+        </div>
+        
+        <div class="issues-list">
+            {% if issues %}
+                {% for issue in issues %}
+                <div class="issue-card">
+                    <div class="issue-category">
+                        <span class="category-badge category-{{ issue.category|lower|replace(' ', '') }}">
+                            {% if issue.category == 'Road' %}<i class="fa-solid fa-road"></i>
+                            {% elif issue.category == 'Garbage' %}<i class="fa-solid fa-trash"></i>
+                            {% elif issue.category == 'Water' %}<i class="fa-solid fa-droplet"></i>
+                            {% elif issue.category == 'Electricity' %}<i class="fa-solid fa-bolt"></i>
+                            {% else %}<i class="fa-solid fa-circle-exclamation"></i>{% endif %}
+                            {{ issue.category }}
+                        </span>
+                        <span class="status-badge status-{{ issue.status|lower|replace(' ', '') }}">{{ issue.status }}</span>
+                    </div>
+                    
+                    <h3 class="issue-title"><a href="{{ url_for('issue_detail', id=issue.id) }}">{{ issue.title }}</a></h3>
+                    <p class="issue-desc text-muted" style="margin-bottom: 1rem;">
+                        {{ issue.description[:120] }}...
+                    </p>
+                    
+                    <div class="issue-meta" style="display:flex; justify-content: space-between; align-items: center;">
+                        <span class="text-muted" style="font-size: 0.85rem;"><i class="fa-regular fa-user"></i> {{ issue.author.username }} • <i class="fa-regular fa-clock"></i> {{ issue.created_at.strftime('%b %d, %Y') }}</span>
+                        
+                        <div class="issue-stats">
+                            <span class="stat text-success"><i class="fa-solid fa-arrow-up"></i> {{ issue.upvotes }}</span>
+                            <span class="stat text-danger"><i class="fa-solid fa-arrow-down"></i> {{ issue.downvotes }}</span>
+                            <span class="stat text-primary"><i class="fa-regular fa-comment"></i> {{ issue.comment_count }}</span>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state text-center mt-4 p-5" style="background: var(--card-bg); border-radius: var(--radius); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
+                    <img src="https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?auto=format&fit=crop&q=80&w=400" alt="City Streets" style="max-width: 250px; border-radius: var(--radius); margin-bottom: 2rem; box-shadow: var(--shadow-md);">
+                    <h3 style="font-size: 1.5rem; margin-bottom: 0.5rem;">No issues reported yet</h3>
+                    <p class="text-muted" style="font-size: 1.1rem; margin-bottom: 1.5rem;">Be the first to highlight a problem in your community and drive change.</p>
+                    <a href="{{ url_for('create_issue') }}" class="btn btn-primary btn-lg" style="padding: 0.75rem 2rem; font-size: 1.1rem; border-radius: 999px;"><i class="fa-solid fa-plus"></i> Report an Issue</a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Trending Section -->
+    <div class="trending-sidebar">
+        <div class="trending-card">
+            <h3><i class="fa-solid fa-fire text-danger"></i> Trending Issues</h3>
+            <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 1rem;">Most active discussions this week</p>
+            
+            <div class="trending-list">
+                <!-- In a real app, query by comment count and recent date. We'll reuse issues for now -->
+                {% for issue in issues[:3] %}
+                <div class="trending-item">
+                    <h4><a href="{{ url_for('issue_detail', id=issue.id) }}">{{ issue.title }}</a></h4>
+                    <span class="text-muted" style="font-size: 0.8rem;"><i class="fa-regular fa-comment"></i> {{ issue.comment_count }} comments</span>
+                </div>
+                {% endfor %}
+                {% if not issues %}
+                    <p class="text-muted text-center" style="font-size: 0.9rem;">No active discussions.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize map
+        // Default center to a generalized location (e.g., Chennai or New York); will update based on markers
+        var map = L.map('issues-map').setView([13.0827, 80.2707], 11); // Default: Chennai coords
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Gather issues from template context
+        var issuesData = [
+            {% for issue in issues %}
+                {% if issue.latitude and issue.longitude %}
+                {
+                    lat: {{ issue.latitude }},
+                    lng: {{ issue.longitude }},
+                    title: "{{ issue.title|replace('"', '\\"') }}",
+                    category: "{{ issue.category }}",
+                    url: "{{ url_for('issue_detail', id=issue.id) }}"
+                },
+                {% endif %}
+            {% endfor %}
+        ];
+
+        var markers = [];
+        issuesData.forEach(function(issue) {
+            var marker = L.marker([issue.lat, issue.lng]).addTo(map);
+            marker.bindPopup(`<b>${issue.category}</b><br><a href="${issue.url}">${issue.title}</a>`);
+            markers.push(marker);
+        });
+
+        // Fit map bounds if we have markers
+        if (markers.length > 0) {
+            var group = new L.featureGroup(markers);
+            map.fitBounds(group.getBounds().pad(0.1));
+        }
+
+        // Stats Counters Animation
+        const counters = document.querySelectorAll('.counter');
+        const speed = 100;
+
+        counters.forEach(counter => {
+            const updateCount = () => {
+                const target = +counter.getAttribute('data-target');
+                const count = +counter.innerText;
+                const inc = target / speed;
+
+                if (count < target) {
+                    counter.innerText = Math.ceil(count + inc);
+                    setTimeout(updateCount, 20);
+                } else {
+                    counter.innerText = target;
+                }
+            };
+            
+            const observer = new IntersectionObserver((entries) => {
+                if(entries[0].isIntersecting) {
+                    updateCount();
+                    observer.disconnect();
+                }
+            });
+            observer.observe(counter);
+        });
+    });
+</script>
+{% endblock %}

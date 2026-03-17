@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% block title %}Home{% endblock %} - CivicVoice</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    {% block extra_css %}{% endblock %}
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+<!-- ================= NAVBAR ================= -->
+
+<nav class="navbar">
+    <div class="nav-container">
+
+        <a href="{{ url_for('index') }}" class="nav-brand">
+            <i class="fa-solid fa-bullhorn text-primary"></i>
+            Civic<span class="text-primary">Voice</span>
+        </a>
+
+        <div class="nav-menu" id="nav-menu">
+
+            <a href="{{ url_for('index') }}" class="nav-link">Dashboard</a>
+
+            {% if current_user.is_authenticated %}
+
+                <a href="{{ url_for('create_issue') }}" class="nav-btn btn-primary">
+                    <i class="fa-solid fa-plus"></i> Report Issue
+                </a>
+
+                <div class="nav-dropdown">
+
+                    <button class="nav-link dropdown-toggle">
+                        <i class="fa-solid fa-user-circle"></i>
+                        {{ current_user.username }}
+
+                        <!-- SAFE NOTIFICATION BADGE -->
+                        {% if current_user.is_authenticated and current_user.notifications %}
+                            {% set unread_count = current_user.notifications | selectattr('is_read','equalto',false) | list | length %}
+                            {% if unread_count > 0 %}
+                                <span class="badge">{{ unread_count }}</span>
+                            {% endif %}
+                        {% endif %}
+
+                    </button>
+
+                    <div class="dropdown-menu">
+
+                        <a href="{{ url_for('profile') }}" class="dropdown-item">
+                            <i class="fa-solid fa-user"></i> Profile
+                        </a>
+
+                        {% if current_user.is_admin %}
+                        <a href="{{ url_for('admin_dashboard') }}" class="dropdown-item">
+                            <i class="fa-solid fa-shield-halved"></i> Admin Panel
+                        </a>
+                        {% endif %}
+
+                        <a href="{{ url_for('logout') }}" class="dropdown-item">
+                            <i class="fa-solid fa-right-from-bracket"></i> Logout
+                        </a>
+
+                    </div>
+
+                </div>
+
+            {% else %}
+
+                <a href="{{ url_for('login') }}" class="nav-link">Login</a>
+                <a href="{{ url_for('register') }}" class="nav-btn btn-outline">Sign Up</a>
+
+            {% endif %}
+
+        </div>
+
+        <!-- MOBILE MENU BUTTON -->
+
+        <button class="nav-toggle" id="nav-toggle">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+
+    </div>
+</nav>
+
+<!-- ================= MAIN CONTENT ================= -->
+
+<main class="main-content">
+
+    <div class="container">
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+
+                    {% for category, message in messages %}
+
+                        <div class="alert alert-{{ category }}">
+                            {{ message }}
+                            <button class="close-alert">&times;</button>
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+
+    </div>
+
+</main>
+
+<!-- ================= FOOTER ================= -->
+
+<footer class="footer">
+
+    <div class="container text-center">
+        <p>© 2026 CivicVoice - Empowering Communities</p>
+    </div>
+
+</footer>
+
+<!-- ================= JAVASCRIPT ================= -->
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+<script>
+
+/* MOBILE MENU */
+
+document.getElementById("nav-toggle").onclick = function(){
+    document.getElementById("nav-menu").classList.toggle("show");
+}
+
+/* DROPDOWN MENU */
+
+document.querySelectorAll(".dropdown-toggle").forEach(btn=>{
+    btn.addEventListener("click",function(){
+        this.nextElementSibling.classList.toggle("show");
+    })
+})
+
+/* ALERT CLOSE */
+
+document.querySelectorAll(".close-alert").forEach(btn=>{
+    btn.onclick = function(){
+        this.parentElement.style.display="none"
+    }
+})
+
+</script>
+
+{% block extra_js %}{% endblock %}
+
+</body>
+</html>

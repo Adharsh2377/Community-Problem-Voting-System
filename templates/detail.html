@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}{{ issue.title }} - CivicVoice{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<style>
+    .detail-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 2rem; margin-top: 2rem; }
+    .issue-content { background: var(--card-bg); padding: 2rem; border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+    .issue-sidebar { background: var(--card-bg); padding: 1.5rem; border-radius: var(--radius); box-shadow: var(--shadow-sm); height: fit-content;}
+    .vote-controls { display: flex; align-items: center; gap: 1rem; margin: 1.5rem 0; padding: 1rem 0; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); }
+    .vote-btn { background: none; border: 1px solid var(--border-color); padding: 0.5rem 1rem; border-radius: var(--radius); cursor: pointer; display: flex; align-items: center; gap: 0.5rem; transition: var(--transition); font-weight: 500;}
+    .vote-btn-up:hover { border-color: var(--success-color); color: var(--success-color); background: #DEF7EC; }
+    .vote-btn-down:hover { border-color: var(--danger-color); color: var(--danger-color); background: #FDE8E8; }
+    /* Highlights if already voted */
+    {% if current_vote and current_vote.vote_type == 1 %}
+    .vote-btn-up { border-color: var(--success-color); color: var(--success-color); background: #DEF7EC; }
+    {% endif %}
+    {% if current_vote and current_vote.vote_type == -1 %}
+    .vote-btn-down { border-color: var(--danger-color); color: var(--danger-color); background: #FDE8E8; }
+    {% endif %}
+    
+    .comment-section { margin-top: 3rem; }
+    .comment-box { background: var(--bg-color); padding: 1.5rem; border-radius: var(--radius); margin-bottom: 2rem; }
+    .comment { padding: 1rem 0; border-bottom: 1px solid var(--border-color); }
+    .comment:last-child { border-bottom: none; }
+    .comment-author { font-weight: 600; margin-bottom: 0.25rem; }
+    .meta-item { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
+    
+    @media (max-width: 768px) {
+        .detail-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="mb-2">
+        <a href="{{ url_for('index') }}" class="text-muted"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
+    </div>
+    
+    <div class="detail-grid">
+        <div class="main-column">
+            <div class="issue-content">
+                <div class="issue-category mb-2">
+                     <span class="category-badge category-{{ issue.category|lower|replace(' ', '') }}">
+                        {% if issue.category == 'Road' %}<i class="fa-solid fa-road"></i>
+                        {% elif issue.category == 'Garbage' %}<i class="fa-solid fa-trash"></i>
+                        {% elif issue.category == 'Water' %}<i class="fa-solid fa-droplet"></i>
+                        {% elif issue.category == 'Electricity' %}<i class="fa-solid fa-bolt"></i>
+                        {% else %}<i class="fa-solid fa-circle-exclamation"></i>{% endif %}
+                        {{ issue.category }}
+                    </span>
+                    <span class="status-badge status-{{ issue.status|lower|replace(' ', '') }}" id="issue-status">{{ issue.status }}</span>
+                    {% if current_user.is_admin %}
+                    <!-- Admin inline status edit -->
+                    <form action="{{ url_for('admin_update_status', id=issue.id) }}" method="POST" style="display:inline; margin-left:1rem;">
+                        <select name="status" onchange="this.form.submit()" style="padding:0.2rem; width:auto; display:inline-block;">
+                            <option value="Pending" {% if issue.status == 'Pending' %}selected{% endif %}>Pending</option>
+                            <option value="In Progress" {% if issue.status == 'In Progress' %}selected{% endif %}>In Progress</option>
+                            <option value="Resolved" {% if issue.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+                        </select>
+                    </form>
+                    {% endif %}
+                </div>
+                
+                <h1 style="font-size: 2rem; margin-bottom: 1rem;">{{ issue.title }}</h1>
+                
+                <div class="meta-container" style="display:flex; gap: 2rem; color: var(--text-muted); font-size: 0.9rem; margin-bottom: 2rem;">
+                    <span><i class="fa-regular fa-user"></i> Reported by <strong>{{ issue.author.username }}</strong></span>
+                    <span><i class="fa-regular fa-clock"></i> {{ issue.created_at.strftime('%B %d, %Y at %I:%M %p') }}</span>
+                </div>
+
+                {% if issue.image_filename %}
+                <div class="issue-image mb-4">
+                    <img src="{{ url_for('static', filename='uploads/' + issue.image_filename) }}" alt="Issue Image" style="width: 100%; border-radius: var(--radius); box-shadow: var(--shadow-sm); max-height: 500px; object-fit: cover;">
+                </div>
+                {% endif %}
+                
+                <div class="issue-description" style="font-size: 1.1rem; line-height: 1.8; color: #374151;">
+                    {{ issue.description }}
+                </div>
+                
+                <!-- VOTE API -->
+                <div class="vote-controls">
+                    <span style="font-weight: 500; color: var(--text-muted);">Priority Score: <strong style="color: var(--text-main); font-size: 1.2rem;">{{ issue.priority_score }}</strong></span>
+                    
+                    {% if current_user.is_authenticated %}
+                    <form action="{{ url_for('vote_issue', id=issue.id) }}" method="POST" style="margin-left: auto; display: flex; gap: 1rem;">
+                        <input type="hidden" name="vote_type" id="vote_type_input" value="">
+                        <button type="button" class="vote-btn vote-btn-up" onclick="document.getElementById('vote_type_input').value='1'; this.form.submit();">
+                            <i class="fa-solid fa-arrow-up"></i> {{ issue.upvotes }} Upvote
+                        </button>
+                        <button type="button" class="vote-btn vote-btn-down" onclick="document.getElementById('vote_type_input').value='-1'; this.form.submit();">
+                            <i class="fa-solid fa-arrow-down"></i> {{ issue.downvotes }} Downvote
+                        </button>
+                    </form>
+                    {% else %}
+                        <div style="margin-left: auto;">
+                            <a href="{{ url_for('login') }}" class="btn btn-outline">Log in to vote</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Comment Section -->
+            <div class="comment-section">
+                <h3>Discussion ({{ issue.comments|length }})</h3>
+                <hr style="border:0; border-top:1px solid var(--border-color); margin: 1rem 0;">
+                
+                {% if current_user.is_authenticated %}
+                <div class="comment-box">
+                    <form action="{{ url_for('add_comment', id=issue.id) }}" method="POST">
+                        <div class="form-group mb-2">
+                            <textarea name="comment_text" rows="3" required placeholder="Add to the discussion..." style="resize: vertical;"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> Post Comment</button>
+                    </form>
+                </div>
+                {% else %}
+                <div class="comment-box text-center">
+                    <p>Please <a href="{{ url_for('login') }}">log in</a> to participate in the discussion.</p>
+                </div>
+                {% endif %}
+                
+                <div class="comments-list">
+                    {% for comment in issue.comments %}
+                    <div class="comment">
+                        <div class="comment-author">
+                            {{ comment.author.username }} 
+                            {% if comment.author.reputation_score > 10 %}<i class="fa-solid fa-star text-warning" title="Top Contributor"></i>{% endif %}
+                            <span class="text-muted" style="font-weight: normal; font-size: 0.85rem; margin-left: 0.5rem;">{{ comment.created_at.strftime('%b %d, %Y %I:%M %p') }}</span>
+                        </div>
+                        <div class="comment-body" style="margin-top: 0.5rem;">
+                            {{ comment.text }}
+                        </div>
+                    </div>
+                    {% else %}
+                    <p class="text-muted">No comments yet. Be the first to start the discussion!</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Sidebar Map Location -->
+        <div class="sidebar-column">
+            <div class="issue-sidebar">
+                <h4 class="mb-2"><i class="fa-solid fa-location-dot text-primary"></i> Location</h4>
+                {% if issue.latitude and issue.longitude %}
+                    <div id="issue-detail-map" style="height: 250px; border-radius: var(--radius); z-index: 1;"></div>
+                {% else %}
+                    <p class="text-muted">No specific location provided.</p>
+                {% endif %}
+                
+                <!-- Delete post if Author or Admin -->
+                {% if current_user.is_authenticated and (current_user.id == issue.user_id or current_user.is_admin) %}
+                <div class="mt-4 pt-3" style="border-top: 1px solid var(--border-color);">
+                    <form action="{{ url_for('delete_issue', id=issue.id) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this issue? This action cannot be undone.');">
+                        <button type="submit" class="btn btn-outline" style="width: 100%; color: var(--danger-color); border-color: var(--danger-color);"><i class="fa-solid fa-trash"></i> Delete Issue</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if issue.latitude and issue.longitude %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var map = L.map('issue-detail-map').setView([{{ issue.latitude }}, {{ issue.longitude }}], 15);
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        L.marker([{{ issue.latitude }}, {{ issue.longitude }}]).addTo(map)
+            .bindPopup("<b>{{ issue.category }} Issue</b>").openPopup();
+    });
+</script>
+{% endif %}
+{% endblock %}

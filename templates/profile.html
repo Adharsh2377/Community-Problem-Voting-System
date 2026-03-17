@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}My Profile{% endblock %}
+
+{% block content %}
+<div class="profile-header text-center">
+    <div class="profile-avatar">
+        <i class="fa-solid fa-user-circle"></i>
+    </div>
+    <h2>{{ current_user.username }}</h2>
+    <p class="text-muted">{{ current_user.email }}</p>
+    
+    <div class="reputation-badge mt-2">
+        <i class="fa-solid fa-star text-warning"></i>
+        <span>Reputation Score: <strong>{{ current_user.reputation_score }}</strong></span>
+    </div>
+</div>
+
+<div class="profile-content mt-4">
+    <div class="tabs">
+        <button class="tab-btn active" onclick="openTab(event, 'my-issues')">My Reported Issues ({{ user_issues|length }})</button>
+        <button class="tab-btn" onclick="openTab(event, 'my-activity')">My Recent Activity</button>
+    </div>
+
+    <div id="my-issues" class="tab-content active" style="display: block;">
+        {% if user_issues %}
+            <div class="issues-grid">
+                {% for issue in user_issues %}
+                    <div class="issue-card">
+                        <div class="issue-category">
+                            <span class="category-badge category-{{ issue.category|lower }}">
+                                {% if issue.category == 'Road' %}<i class="fa-solid fa-road"></i>
+                                {% elif issue.category == 'Garbage' %}<i class="fa-solid fa-trash"></i>
+                                {% elif issue.category == 'Water' %}<i class="fa-solid fa-droplet"></i>
+                                {% elif issue.category == 'Electricity' %}<i class="fa-solid fa-bolt"></i>
+                                {% else %}<i class="fa-solid fa-circle-exclamation"></i>{% endif %}
+                                {{ issue.category }}
+                            </span>
+                            <span class="status-badge status-{{ issue.status|lower }}">{{ issue.status }}</span>
+                        </div>
+                        <h3 class="issue-title"><a href="{{ url_for('issue_detail', id=issue.id) }}">{{ issue.title }}</a></h3>
+                        <p class="issue-date text-muted"><i class="fa-regular fa-clock"></i> {{ issue.created_at.strftime('%b %d, %Y') }}</p>
+                        <div class="issue-stats mt-2">
+                            <span class="stat text-success"><i class="fa-solid fa-arrow-up"></i> {{ issue.upvotes }}</span>
+                            <span class="stat text-danger"><i class="fa-solid fa-arrow-down"></i> {{ issue.downvotes }}</span>
+                            <span class="stat"><i class="fa-regular fa-comment"></i> {{ issue.comment_count }}</span>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state text-center mt-4">
+                <div class="empty-icon"><i class="fa-regular fa-folder-open"></i></div>
+                <h3>No issues reported yet</h3>
+                <p class="text-muted">You haven't reported any community problems.</p>
+                <a href="{{ url_for('create_issue') }}" class="btn btn-primary mt-2">Report an Issue</a>
+            </div>
+        {% endif %}
+    </div>
+
+    <div id="my-activity" class="tab-content" style="display: none;">
+        <div class="activity-timeline">
+            <!-- Mockup activity or add actual backend logic later -->
+            <p class="text-muted text-center pt-3">Activity timeline coming soon.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openTab(evt, tabName) {
+    var i, tabcontent, tablinks;
+    tabcontent = document.getElementsByClassName("tab-content");
+    for (i = 0; i < tabcontent.length; i++) {
+        tabcontent[i].style.display = "none";
+    }
+    tablinks = document.getElementsByClassName("tab-btn");
+    for (i = 0; i < tablinks.length; i++) {
+        tablinks[i].className = tablinks[i].className.replace(" active", "");
+    }
+    document.getElementById(tabName).style.display = "block";
+    evt.currentTarget.className += " active";
+}
+</script>
+{% endblock %}

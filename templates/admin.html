@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2><i class="fa-solid fa-shield-halved text-primary"></i> Admin Dashboard</h2>
+    <p class="text-muted">Manage users, moderate issues, and update statuses.</p>
+</div>
+
+<div class="tabs">
+    <button class="tab-btn active" onclick="openAdminTab(event, 'issues-mgmt')">Issue Management ({{ issues|length }})</button>
+    <button class="tab-btn" onclick="openAdminTab(event, 'users-mgmt')">User Management ({{ users|length }})</button>
+</div>
+
+<!-- Issue Management -->
+<div id="issues-mgmt" class="tab-content active" style="display: block;">
+    <div style="background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow-x: auto; padding: 1rem;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left;">
+            <thead>
+                <tr style="border-bottom: 2px solid var(--border-color);">
+                    <th style="padding: 1rem;">Issue ID</th>
+                    <th style="padding: 1rem;">Title</th>
+                    <th style="padding: 1rem;">Category</th>
+                    <th style="padding: 1rem;">Author</th>
+                    <th style="padding: 1rem;">Date</th>
+                    <th style="padding: 1rem;">Status</th>
+                    <th style="padding: 1rem;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for issue in issues %}
+                <tr style="border-bottom: 1px solid var(--border-color);">
+                    <td style="padding: 1rem;">#{{ issue.id }}</td>
+                    <td style="padding: 1rem;"><a href="{{ url_for('issue_detail', id=issue.id) }}"><strong>{{ issue.title }}</strong></a></td>
+                    <td style="padding: 1rem;">{{ issue.category }}</td>
+                    <td style="padding: 1rem;">{{ issue.author.username }}</td>
+                    <td style="padding: 1rem;" class="text-muted">{{ issue.created_at.strftime('%Y-%m-%d') }}</td>
+                    <td style="padding: 1rem;">
+                        <span class="status-badge status-{{ issue.status|lower|replace(' ', '') }}">{{ issue.status }}</span>
+                    </td>
+                    <td style="padding: 1rem;">
+                        <div style="display: flex; gap: 0.5rem; align-items: center;">
+                            <!-- Edit Status Form inline in the issue_detail page is main way, but we can do a quick delete here -->
+                            <form action="{{ url_for('delete_issue', id=issue.id) }}" method="POST" onsubmit="return confirm('Delete this issue?');">
+                                <button type="submit" class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.8rem; border-color: var(--danger-color); color: var(--danger-color);">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- User Management -->
+<div id="users-mgmt" class="tab-content" style="display: none;">
+    <div style="background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow-x: auto; padding: 1rem;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left;">
+            <thead>
+                <tr style="border-bottom: 2px solid var(--border-color);">
+                    <th style="padding: 1rem;">User ID</th>
+                    <th style="padding: 1rem;">Username</th>
+                    <th style="padding: 1rem;">Email</th>
+                    <th style="padding: 1rem;">Reputation</th>
+                    <th style="padding: 1rem;">Role</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                <tr style="border-bottom: 1px solid var(--border-color);">
+                    <td style="padding: 1rem;">#{{ user.id }}</td>
+                    <td style="padding: 1rem;"><strong>{{ user.username }}</strong></td>
+                    <td style="padding: 1rem;">{{ user.email }}</td>
+                    <td style="padding: 1rem;">
+                        {% if user.reputation_score > 10 %}<i class="fa-solid fa-star text-warning"></i>{% endif %}
+                        {{ user.reputation_score }}
+                    </td>
+                    <td style="padding: 1rem;">
+                        {% if user.is_admin %}
+                            <span class="badge" style="background-color: var(--info-color);">Admin</span>
+                        {% else %}
+                            <span class="badge" style="background-color: var(--text-muted);">User</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openAdminTab(evt, tabName) {
+    var i, tabcontent, tablinks;
+    tabcontent = document.getElementsByClassName("tab-content");
+    for (i = 0; i < tabcontent.length; i++) {
+        tabcontent[i].style.display = "none";
+    }
+    tablinks = document.getElementsByClassName("tab-btn");
+    for (i = 0; i < tablinks.length; i++) {
+        tablinks[i].className = tablinks[i].className.replace(" active", "");
+    }
+    document.getElementById(tabName).style.display = "block";
+    evt.currentTarget.className += " active";
+}
+</script>
+{% endblock %}
